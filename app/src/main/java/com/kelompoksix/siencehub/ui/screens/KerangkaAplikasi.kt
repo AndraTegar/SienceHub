@@ -17,65 +17,213 @@ import com.kelompoksix.siencehub.data.models.TopikMateri
 import com.kelompoksix.siencehub.data.repositories.MateriRepository
 import com.kelompoksix.siencehub.ui.components.FloatingBottomNav
 
+// Data class penampung hasil kuis untuk dilempar ke Result & Review Screen
+data class HasilKuisData(
+    val subjectName: String,
+    val score: Int,
+    val total: Int,
+    val correct: Int,
+    val wrong: Int
+)
+
 @Composable
 fun KerangkaAplikasi(
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onStartQuiz: (String) -> Unit // <-- Menggunakan callback kuis
 ) {
     var indexAktif by remember { mutableIntStateOf(0) }
+
+    //experimen fisika
+    var tampilkanEksperimen by remember { mutableStateOf(false) }
+    var eksperimenAktif by remember { mutableStateOf<String?>(null) }
 
     // Status untuk halaman tambahan yang menutupi Navbar (Overlay Screen)
     var tampilkanPengaturan by remember { mutableStateOf(false) }
     var tampilkanAchievement by remember { mutableStateOf(false) }
     var tampilkanLeaderboard by remember { mutableStateOf(false) }
+    var tampilkanNotifikasi by remember { mutableStateOf(false) }
 
     // Status untuk menyimpan topik materi yang sedang dibuka
     var topikAktif by remember { mutableStateOf<TopikMateri?>(null) }
+    var babAktif by remember { mutableStateOf<Int?>(null) }
 
-    // Tombol Back Android Handler (Menutup overlay atau detail materi terlebih dahulu)
-    BackHandler(enabled = indexAktif != 0 || tampilkanPengaturan || tampilkanAchievement || tampilkanLeaderboard || topikAktif != null) {
+    // VARIABEL KUIS, RESULT, DAN REVIEW
+    var kuisAktif by remember { mutableStateOf<String?>(null) }
+    var hasilKuisAktif by remember { mutableStateOf<HasilKuisData?>(null) }
+    var reviewAktif by remember { mutableStateOf<String?>(null) }
+
+    // Tombol Back Android Handler (Menutup overlay, review, hasil, kuis, atau materi secara bertahap)
+    BackHandler(enabled = indexAktif != 0 || tampilkanPengaturan || tampilkanAchievement || tampilkanLeaderboard || tampilkanNotifikasi || topikAktif != null || kuisAktif != null || hasilKuisAktif != null || reviewAktif != null || tampilkanEksperimen || eksperimenAktif != null) {
         when {
+            babAktif != null -> babAktif = null
             topikAktif != null -> topikAktif = null
+            eksperimenAktif != null -> eksperimenAktif = null
+            tampilkanEksperimen -> tampilkanEksperimen = false
             tampilkanPengaturan -> tampilkanPengaturan = false
             tampilkanAchievement -> tampilkanAchievement = false
             tampilkanLeaderboard -> tampilkanLeaderboard = false
+            tampilkanNotifikasi -> tampilkanNotifikasi = false
             else -> indexAktif = 0
         }
     }
 
-    // Menampilkan layar penuh (overlay / detail) jika salah satu menu dipilih
-    if (topikAktif != null) {
-        DetailMateriScreen(
-            topikMateri = topikAktif!!,
-            onBackClick = { topikAktif = null },
-            onBabClick = { idBab ->
-                // Logika ketika salah satu bab diklik (bisa diarahkan ke halaman baca materi/kuis)
-                println("Bab ke-$idBab diklik")
+    // Menampilkan layar penuh (overlay / detail / kuis / hasil / review / eksperimen) berdasarkan prioritas
+    when {
+        // 1. Jika Sedang Melihat Ulasan Soal (QuizReviewScreen)
+        reviewAktif != null -> {
+            QuizReviewScreen(
+                subjectName = reviewAktif!!,
+                onBackClick = { reviewAktif = null }
+            )
+        }
+
+        // 2. Jika Kuis Selesai dan Menampilkan Hasil (QuizResultScreen)
+        hasilKuisAktif != null -> {
+            QuizResultScreen(
+                score = hasilKuisAktif!!.score,
+                totalQuestions = hasilKuisAktif!!.total / 20, // Sesuaikan jika per soal bernilai 20 poin
+                correctCount = hasilKuisAktif!!.correct,
+                wrongCount = hasilKuisAktif!!.wrong,
+                onBackClick = {
+                    hasilKuisAktif = null
+                    kuisAktif = null
+                },
+                onReviewClick = {
+                    reviewAktif = hasilKuisAktif!!.subjectName
+                },
+                onHomeClick = {
+                    // BERSIHKAN SEMUA STATE KUIS AGAR KEMBALI KE BERANDA/MATERI UTAMA
+                    hasilKuisAktif = null
+                    kuisAktif = null
+                    topikAktif = null
+                    babAktif = null
+                },
+                onLeaderboardClick = {
+                    // BERSIHKAN STATE KUIS DAN AKTIFKAN LEADERBOARD SECARA LANGSUNG
+                    hasilKuisAktif = null
+                    kuisAktif = null
+                    topikAktif = null
+                    babAktif = null
+                    tampilkanLeaderboard = true // Langsung buka leaderboard
+                }
+            )
+        }
+        // 3. Jika Kuis Sedang Berjalan (QuizScreen)
+        kuisAktif != null -> {
+            QuizScreen(
+                subjectName = kuisAktif!!,
+                onBackClick = { kuisAktif = null },
+                onQuizFinished = { score, total, correct, wrong ->
+                    val subjekSelesai = kuisAktif!!
+                    // Tutup kuis yang sedang berjalan
+                    kuisAktif = null
+                    // Buka layar hasil kuis dengan membawa data skor
+                    hasilKuisAktif = HasilKuisData(
+                        subjectName = subjekSelesai,
+                        score = score,
+                        total = total,
+                        correct = correct,
+                        wrong = wrong
+                    )
+                }
+            )
+        }
+
+        // 4. Jika Sedang Membaca Bab Materi
+        topikAktif != null && babAktif != null -> {
+            BabScreen(
+                topikMateri = topikAktif!!,
+                babId = babAktif!!,
+                onBackClick = { babAktif = null },
+            )
+        }
+
+        // 5. Jika Sedang di Daftar Bab / Detail Materi
+        topikAktif != null -> {
+            DetailMateriScreen(
+                topikMateri = topikAktif!!,
+                onBackClick = { topikAktif = null },
+                onBabClick = { idBab -> babAktif = idBab },
+                onKuisClick = {
+                    // Membuka kuis berdasarkan kategori materi (contoh: "Fisika", "Biologi", dll)
+                    kuisAktif = topikAktif!!.kategori
+                }
+            )
+        }
+
+        // 6. Layar Pengaturan
+        tampilkanPengaturan -> {
+            SettingScreen(
+                onBackClick = { tampilkanPengaturan = false },
+                onLogoutClick = { onLogout() }
+            )
+        }
+
+        // 7. Layar Achievement
+        tampilkanAchievement -> {
+            AchievementScreen(
+                onBackClick = { tampilkanAchievement = false }
+            )
+        }
+
+        // 8. Layar Leaderboard
+        tampilkanLeaderboard -> {
+            LeaderboardScreen(
+                onBackClick = { tampilkanLeaderboard = false }
+            )
+        }
+
+        // Layar Notifikasi
+        tampilkanNotifikasi -> {
+            NotifikasiScreen(
+                onBackClick = { tampilkanNotifikasi = false }
+            )
+        }
+
+        // 9. Layar Simulator Eksperimen Spesifik
+        eksperimenAktif != null -> {
+            when (eksperimenAktif) {
+                "fisika_newton2" -> SimulatorNewtonScreen(onBackClick = { eksperimenAktif = null })
+                "astronomi_gravitasi" -> GravitasiPlanetScreen(onBackClick = { eksperimenAktif = null })
+                "kimia_ph" -> UjiPhScreen(onBackClick = { eksperimenAktif = null })
+                "matematika_timbangan" -> TimbanganScreen(onBackClick = { eksperimenAktif = null })
+                else -> eksperimenAktif = null
             }
-        )
-    } else if (tampilkanPengaturan) {
-        SettingScreen(
-            onBackClick = { tampilkanPengaturan = false },
-            onLogoutClick = { onLogout() }
-        )
-    } else if (tampilkanAchievement) {
-        AchievementScreen(
-            onBackClick = { tampilkanAchievement = false }
-        )
-    } else if (tampilkanLeaderboard) {
-        LeaderboardScreen(
-            onBackClick = { tampilkanLeaderboard = false }
-        )
-    } else {
-        // LAYAR UTAMA DENGAN BOTTOM NAVIGATION
-        Box(modifier = Modifier.fillMaxSize()) {
+        }
+
+        // 10. Layar Daftar Eksperimen Virtual
+        tampilkanEksperimen -> {
+            EksperimenScreen(
+                onBackClick = { tampilkanEksperimen = false },
+                onPilih = { idEksperimen ->
+                    eksperimenAktif = idEksperimen
+                }
+            )
+        }
+
+        // 9. LAYAR UTAMA DENGAN BOTTOM NAVIGATION
+        else -> {
+            Box(modifier = Modifier.fillMaxSize()) {
 
             // LAYER 1: KONTEN HALAMAN BERDASARKAN TAB AKTIF
             when (indexAktif) {
                 0 -> BerandaScreen(
-                    onNavigateToMateri = {
-                        // Contoh: Ketika tombol di beranda diklik, langsung buka topik Biologi
-                        topikAktif = MateriRepository.getDaftarTopik().firstOrNull()
-                    }
+                    onNavigateToMateri = { judulMateri ->
+                        val topikDitemukan = MateriRepository.getDaftarTopik().find {
+                            it.judul.equals(judulMateri, ignoreCase = true) ||
+                                    it.judul.contains(judulMateri, ignoreCase = true) ||
+                                    it.kategori.contains(judulMateri, ignoreCase = true)
+                        }
+
+                        topikAktif = topikDitemukan ?: MateriRepository.getDaftarTopik().firstOrNull()
+                    },
+                    onHasilCari = { topik, babId ->
+                        topikAktif = topik
+                        babAktif = babId
+                    },
+                    onNavigateToEksperimen = { tampilkanEksperimen = true },
+                    onMulaiKuis = { kategori -> kuisAktif = kategori },
+                    onNotificationClick = { tampilkanNotifikasi = true }
                 )
 
                 1 -> MateriScreen(
@@ -118,4 +266,5 @@ fun KerangkaAplikasi(
             )
         }
     }
+}
 }

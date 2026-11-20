@@ -1,7 +1,6 @@
 package com.kelompoksix.siencehub.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -15,33 +14,47 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kelompoksix.siencehub.data.models.TopikMateri
+import com.kelompoksix.siencehub.data.repositories.NotifikasiRepository
 import com.kelompoksix.siencehub.ui.components.CardAksi
 import com.kelompoksix.siencehub.ui.components.CardUtama
-import com.kelompoksix.siencehub.ui.theme.GreenBackground
-import com.kelompoksix.siencehub.ui.theme.GreenLight
-import com.kelompoksix.siencehub.ui.theme.Cream90
-import com.kelompoksix.siencehub.ui.theme.CreamLight
-import com.kelompoksix.siencehub.ui.theme.GrayColor
+import com.kelompoksix.siencehub.ui.components.SearchBarMateri
+import com.kelompoksix.siencehub.ui.viewmodels.BerandaViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BerandaScreen(onNavigateToMateri: () -> Unit = {}) {
-
+fun BerandaScreen(
+    viewModel: BerandaViewModel = viewModel(),
+    onNavigateToMateri: (String) -> Unit = {},
+    onHasilCari: (TopikMateri, Int?) -> Unit = { _, _ -> },
+    onNavigateToEksperimen: () -> Unit = {},
+    onMulaiKuis: (String) -> Unit = {},
+    onNotificationClick: () -> Unit = {}
+) {
+    val warnaHijauSage = Color(0xFF7A8B76) // Dibuat selaras dengan halaman profil
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
     val scrollState = rememberScrollState()
+
+    val notifikasiList by NotifikasiRepository.notifikasiList.collectAsState()
+    val unreadCount = remember(notifikasiList) { notifikasiList.count { !it.isDibaca } }
+
+    val faktaSains = viewModel.faktaSains
+    val isLoadingFakta = viewModel.isLoadingFakta
 
     val daftarMateri = listOf(
         Pair("Biologi: Struktur Sel", 0.1f),
@@ -52,66 +65,57 @@ fun BerandaScreen(onNavigateToMateri: () -> Unit = {}) {
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = GreenBackground, // Latar dasar disamakan dengan bagian atas
+        containerColor = Color.White,
         topBar = {
+            // TOP BAR MODERN: Search Bar Full + Lonceng Notifikasi
             TopAppBar(
                 title = {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(end = 8.dp),
+                            .padding(end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Search Bar
-                        Surface(
+                        SearchBarMateri(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
-                                .clickable { /* Aksi klik search bar */ },
-                            shape = RoundedCornerShape(24.dp),
-                            color = CreamLight.copy(alpha = 0.2f) // Menggunakan cream dengan transparansi
+                                .height(46.dp),
+                            onHasilClick = onHasilCari
+                        )
+
+                        // Tombol Ikon Lonceng Notifikasi dengan Indikator Badge
+                        Box(
+                            contentAlignment = Alignment.TopEnd
                         ) {
-                            Row(
+                            IconButton(
+                                onClick = onNotificationClick,
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .size(45.dp)
+                                    .background(Color.White.copy(alpha = 0.25f), CircleShape)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = "Cari",
-                                    tint = CreamLight,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Cari materi, kuis...",
-                                    color = CreamLight.copy(alpha = 0.8f),
-                                    fontSize = 14.sp
+                                    imageVector = Icons.Default.Notifications,
+                                    contentDescription = "Notifikasi",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
-                        }
 
-                        // Tombol Notifikasi
-                        IconButton(
-                            onClick = { /* Aksi notifikasi */ },
-                            modifier = Modifier
-                                .size(46.dp)
-                                .background(CreamLight.copy(alpha = 0.2f), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Notifications,
-                                contentDescription = "Notifikasi",
-                                tint = CreamLight,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            if (unreadCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFFF3B30))
+                                )
+                            }
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = GreenBackground,
-                    scrolledContainerColor = GreenBackground
+                    containerColor = warnaHijauSage,
+                    scrolledContainerColor = warnaHijauSage
                 ),
                 scrollBehavior = scrollBehavior
             )
@@ -123,12 +127,12 @@ fun BerandaScreen(onNavigateToMateri: () -> Unit = {}) {
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Background Atas
+            // Background Hijau Sage Setengah Layar Atas
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.55f)
-                    .background(GreenBackground)
+                    .background(warnaHijauSage)
             )
 
             Column(
@@ -136,182 +140,146 @@ fun BerandaScreen(onNavigateToMateri: () -> Unit = {}) {
                     .fillMaxSize()
                     .verticalScroll(scrollState)
             ) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    // ==========================================
+                    // KARTU STATUS BARU (Level 1 & Streak 6)
+                    // ==========================================
+                    Card(
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.15f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 14.dp, horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Level Badge
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(Color(0xFFE1F5FE), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFF00B0FF), modifier = Modifier.size(20.dp))
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(text = "Level 1", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+                                    Text(text = "Pemula", fontSize = 11.sp, color = Color.White.copy(alpha = 0.8f))
+                                }
+                            }
 
-                // ==========================================
-                // KARTU STATUS (Level & Streak)
-                // ==========================================
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = CreamLight.copy(alpha = 0.15f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                ) {
+                            // Garis Pemisah
+                            Box(modifier = Modifier.height(30.dp).width(1.dp).background(Color.White.copy(alpha = 0.3f)))
+
+                            // Streak Badge
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(Color(0xFFFFF3E0), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.LocalFireDepartment, contentDescription = null, tint = Color(0xFFFF6D00), modifier = Modifier.size(20.dp))
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(text = "6 Hari", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+                                    Text(text = "Streak Aktif", fontSize = 11.sp, color = Color.White.copy(alpha = 0.8f))
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    Text(
+                        text = "Lanjutkan Belajar",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxWidth(),
+                        pageSpacing = 16.dp
+                    ) { page ->
+                        val materi = daftarMateri[page]
+                        CardUtama(
+                            judulMateri = materi.first,
+                            progress = materi.second,
+                            onClick = { onNavigateToMateri(materi.first) }
+                        )
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 16.dp),
+                            .padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Bagian Level (Kiri)
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        repeat(daftarMateri.size) { iteration ->
+                            val isSelected = pagerState.currentPage == iteration
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .background(Cream90, CircleShape), // Menggunakan Cream90
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Star, contentDescription = null, tint = GreenBackground, modifier = Modifier.size(20.dp))
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(text = "Level 1", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = CreamLight)
-                                Text(text = "Pemula", fontSize = 12.sp, color = CreamLight.copy(alpha = 0.8f))
-                            }
-                        }
-
-                        // Garis Pemisah (Tengah)
-                        Box(
-                            modifier = Modifier
-                                .height(36.dp)
-                                .width(1.dp)
-                                .background(CreamLight.copy(alpha = 0.3f))
-                        )
-
-                        // Bagian Streak (Kanan)
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .background(Cream90, CircleShape), // Menggunakan Cream90
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.LocalFireDepartment, contentDescription = null, tint = GreenBackground, modifier = Modifier.size(20.dp))
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(text = "6 Hari", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = CreamLight)
-                                Text(text = "Streak Aktif", fontSize = 12.sp, color = CreamLight.copy(alpha = 0.8f))
-                            }
+                                    .padding(horizontal = 4.dp)
+                                    .height(8.dp)
+                                    .width(if (isSelected) 24.dp else 8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.4f))
+                            )
                         }
                     }
+                    Spacer(modifier = Modifier.height(32.dp))
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Text(
-                    text = "Lanjutkan Belajar",
-                    color = CreamLight,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 24.dp),
-                    pageSpacing = 16.dp
-                ) { page ->
-                    val materi = daftarMateri[page]
-                    CardUtama(
-                        judulMateri = materi.first,
-                        progress = materi.second,
-                        onClick = { onNavigateToMateri() }
-                    )
-                }
-
-                // Indikator Titik (Dots) Pager
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 20.dp, bottom = 32.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(daftarMateri.size) { iteration ->
-                        val isSelected = pagerState.currentPage == iteration
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .height(8.dp)
-                                .width(if (isSelected) 24.dp else 8.dp)
-                                .clip(CircleShape)
-                                // Titik aktif menggunakan CreamLight, tidak aktif GreenLight
-                                .background(if (isSelected) CreamLight else GreenLight.copy(alpha = 0.5f))
-                        )
-                    }
-                }
-
-                // ==========================================
-                // BAGIAN BAWAH (Latar Belakang CreamLight)
-                // ==========================================
+                // Bagian Bawah: Konten Putih Melengkung (Aktivitas Seru)
                 Surface(
                     shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                    color = CreamLight, // Warna background bawah lebih hangat, tidak putih pucat
+                    color = Color.White,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 32.dp)) {
+                    Column(modifier = Modifier.padding(24.dp)) {
                         Text(
                             text = "Aktivitas Seru Hari Ini",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = GrayColor // Teks abu-abu gelap agar nyaman dibaca
+                            color = Color.Black
                         )
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                        CardAksi(
-                            judul = "Tantangan Harian \uD83D\uDD25",
-                            deskripsi = "Selesaikan 5 soal kuis sistem pencernaan.",
-                            teksTombol = "Mulai Kuis",
-                            ikon = Icons.Default.PlayArrow,
-                            warnaBackground = Color.White, // Putih agar menonjol dari latar CreamLight
-                            warnaTombol = GreenBackground,
-                            onClick = { }
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
                         CardAksi(
                             judul = "Eksperimen Virtual \uD83D\uDD2C",
                             deskripsi = "Simulasikan hukum gravitasi di berbagai planet.",
                             teksTombol = "Mainkan",
                             ikon = Icons.Default.Science,
-                            warnaBackground = Color.White,
-                            warnaTombol = GreenBackground,
-                            onClick = { }
+                            warnaBackground = Color(0xFFE8ECE7),
+                            warnaTombol = warnaHijauSage,
+                            onClick = onNavigateToEksperimen
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
                         CardAksi(
                             judul = "Fakta Menarik \uD83D\uDCA1",
-                            deskripsi = "Kenapa langit berwarna biru? Temukan jawabannya.",
-                            teksTombol = "Baca Artikel",
+                            deskripsi = if (isLoadingFakta) "Memuat Fakta Menarik" else faktaSains,
+                            teksTombol = if (isLoadingFakta) "Memuat..." else "Fakta Baru \uD83D\uDCA1",
                             ikon = Icons.Default.Person,
-                            warnaBackground = Color.White,
-                            warnaTombol = GreenBackground,
-                            onClick = { }
+                            warnaBackground = Color(0xFFE8ECE7),
+                            warnaTombol = warnaHijauSage,
+                            onClick = { viewModel.muatFaktaBaru() }
                         )
-                        Spacer(modifier = Modifier.height(90.dp))
+                        Spacer(modifier = Modifier.height(120.dp))
                     }
                 }
             }
         }
     }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun BerandaScreenPreview() {
-    BerandaScreen()
 }
