@@ -20,9 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kelompoksix.siencehub.data.models.TipeNotifikasi
 import com.kelompoksix.siencehub.data.repositories.LeaderboardRepository
-import com.kelompoksix.siencehub.data.repositories.NotifikasiRepository
 import com.kelompoksix.siencehub.data.repositories.QuizRepository
 import kotlinx.coroutines.delay
 
@@ -35,9 +33,7 @@ fun QuizScreen(
     val daftarSoal = remember { QuizRepository.getSoalBySubject(subjectName) }
     var indexSoalAktif by remember { mutableIntStateOf(0) }
     val jawabanUser = remember { mutableStateMapOf<Int, Int>() }
-
-    // Pengaman agar kuis & notifikasi tidak terpanggil 2x (misal klik terakhir pas detik 0)
-    var isFinished by remember { mutableStateOf(false) }
+    var quizFinished by remember { mutableStateOf(false) }
 
     // Total waktu per kuis/soal
     val totalWaktuDetik = 60
@@ -52,53 +48,16 @@ fun QuizScreen(
     val correctCount = jawabanUser.entries.count { (idx, ops) -> daftarSoal.getOrNull(idx)?.jawabanBenar == ops }
     val wrongCount = jawabanUser.entries.count { (idx, ops) -> daftarSoal.getOrNull(idx)?.jawabanBenar != ops }
 
-    // Fungsi terpusat untuk menyelesaikan kuis + kirim notifikasi organik
-    fun selesaikanKuis(waktuHabis: Boolean) {
-        if (isFinished) return
-        isFinished = true
-
-        val finalCorrect = jawabanUser.entries.count { (idx, ops) -> daftarSoal.getOrNull(idx)?.jawabanBenar == ops }
-        val finalWrong = if (waktuHabis) wrongCount else (daftarSoal.size - finalCorrect)
-        val totalSkor = finalCorrect * 20
-        val skorMaksimal = daftarSoal.size * 20
-
-        // 1. Tambah skor ke leaderboard
-        LeaderboardRepository.tambahSkorUser(totalSkor)
-
-        // 2. Buat pesan notifikasi yang dinamis sesuai performa user
-        val (judulNotif, pesanNotif) = when {
-            waktuHabis -> Pair(
-                "Waktu Kuis $subjectName Habis ⏱️",
-                "Kamu berhasil meraih $totalSkor poin ($finalCorrect dari ${daftarSoal.size} soal benar). Coba lagi nanti!"
-            )
-            finalCorrect == daftarSoal.size -> Pair(
-                "Skor Sempurna di $subjectName! 🌟",
-                "Luar biasa! Semua ${daftarSoal.size} soal terjawab benar dengan total $totalSkor poin."
-            )
-            else -> Pair(
-                "Kuis $subjectName Selesai! 🏆",
-                "Kamu menjawab $finalCorrect dari ${daftarSoal.size} soal dengan benar dan meraih $totalSkor poin."
-            )
-        }
-
-        // 3. Kirim ke NotifikasiRepository agar muncul di NotifikasiScreen
-        NotifikasiRepository.tambahNotifikasi(
-            judul = judulNotif,
-            pesan = pesanNotif,
-            tipe = TipeNotifikasi.KUIS
-        )
-
-        onQuizFinished(totalSkor, skorMaksimal, finalCorrect, finalWrong)
-    }
-
     // Timer Countdown
-    LaunchedEffect(sisaWaktuDetik, isFinished) {
-        if (isFinished) return@LaunchedEffect
+    LaunchedEffect(sisaWaktuDetik) {
         if (sisaWaktuDetik > 0) {
             delay(1000L)
             sisaWaktuDetik--
-        } else {
-            selesaikanKuis(waktuHabis = true)
+        } else if (!quizFinished) {
+            quizFinished = true
+            val totalSkor = correctCount * 20
+            LeaderboardRepository.tambahSkorUser(totalSkor)
+            onQuizFinished(totalSkor, daftarSoal.size * 20, correctCount, wrongCount)
         }
     }
 
@@ -308,13 +267,18 @@ fun QuizScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp)
-                            .clickable(enabled = !isFinished) {
+                            .clickable(enabled = !quizFinished) {
                                 jawabanUser[indexSoalAktif] = indexOpsi
 
                                 if (indexSoalAktif < daftarSoal.size - 1) {
                                     indexSoalAktif++
                                 } else {
-                                    selesaikanKuis(waktuHabis = false)
+                                    val finalCorrect = jawabanUser.entries.count { (idx, ops) -> daftarSoal.getOrNull(idx)?.jawabanBenar == ops }
+                                    val finalWrong = daftarSoal.size - finalCorrect
+                                    val totalSkor = finalCorrect * 20
+                                    quizFinished = true
+                                    LeaderboardRepository.tambahSkorUser(totalSkor)
+                                    onQuizFinished(totalSkor, daftarSoal.size * 20, finalCorrect, finalWrong)
                                 }
                             },
                         shape = RoundedCornerShape(18.dp),
