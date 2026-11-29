@@ -1,6 +1,15 @@
 package com.kelompoksix.siencehub.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,8 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.ArrowBackIosNew
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Lightbulb
@@ -25,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,7 +42,7 @@ import com.kelompoksix.siencehub.data.models.Notifikasi
 import com.kelompoksix.siencehub.data.models.TipeNotifikasi
 import com.kelompoksix.siencehub.data.repositories.NotifikasiRepository
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun NotifikasiScreen(
     onBackClick: () -> Unit
@@ -53,6 +63,13 @@ fun NotifikasiScreen(
         notifikasiList.count { !it.isDibaca }
     }
 
+    // Jika semua notifikasi dihapus, reset filter kembali ke "Semua"
+    LaunchedEffect(notifikasiList.isEmpty()) {
+        if (notifikasiList.isEmpty()) {
+            filterSelected = 0
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -62,7 +79,8 @@ fun NotifikasiScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
+                .statusBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -88,7 +106,7 @@ fun NotifikasiScreen(
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    if (unreadCount > 0) {
+                    AnimatedVisibility(visible = unreadCount > 0) {
                         Text(
                             text = "$unreadCount belum dibaca",
                             color = Color.White.copy(alpha = 0.8f),
@@ -98,8 +116,8 @@ fun NotifikasiScreen(
                 }
             }
 
-            // Tombol Tandai Semua Dibaca
-            if (unreadCount > 0) {
+            // Tombol Tandai Semua Dibaca hanya muncul jika ada yang belum dibaca
+            AnimatedVisibility(visible = unreadCount > 0) {
                 TextButton(
                     onClick = { NotifikasiRepository.tandaiSemuaDibaca() },
                     colors = ButtonDefaults.textButtonColors(contentColor = Color.White)
@@ -130,110 +148,139 @@ fun NotifikasiScreen(
                     .fillMaxSize()
                     .padding(horizontal = 20.dp, vertical = 20.dp)
             ) {
-                // Filter Chip
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                // Filter Chip hanya muncul secara organik jika sudah ada minimal 1 notifikasi
+                AnimatedVisibility(
+                    visible = notifikasiList.isNotEmpty(),
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
                 ) {
-                    FilterChip(
-                        selected = filterSelected == 0,
-                        onClick = { filterSelected = 0 },
-                        label = { Text("Semua (${notifikasiList.size})") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = sageGreen,
-                            selectedLabelColor = Color.White,
-                            containerColor = Color.White,
-                            labelColor = Color.Gray
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = filterSelected == 0,
-                            borderColor = Color.LightGray.copy(alpha = 0.5f),
-                            selectedBorderColor = sageGreen
-                        )
-                    )
-
-                    FilterChip(
-                        selected = filterSelected == 1,
-                        onClick = { filterSelected = 1 },
-                        label = { Text("Belum Dibaca ($unreadCount)") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = sageGreen,
-                            selectedLabelColor = Color.White,
-                            containerColor = Color.White,
-                            labelColor = Color.Gray
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = filterSelected == 1,
-                            borderColor = Color.LightGray.copy(alpha = 0.5f),
-                            selectedBorderColor = sageGreen
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                if (listFiltered.isEmpty()) {
-                    // Tampilan Jika Kosong
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(24.dp)
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(80.dp)
-                                    .background(sageGreen.copy(alpha = 0.1f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.NotificationsNone,
-                                    contentDescription = null,
-                                    tint = sageGreen,
-                                    modifier = Modifier.size(40.dp)
+                            FilterChip(
+                                selected = filterSelected == 0,
+                                onClick = { filterSelected = 0 },
+                                label = { Text("Semua (${notifikasiList.size})") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = sageGreen,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = Color.White,
+                                    labelColor = Color.Gray
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = filterSelected == 0,
+                                    borderColor = Color.LightGray.copy(alpha = 0.5f),
+                                    selectedBorderColor = sageGreen
                                 )
-                            }
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = if (filterSelected == 1) "Tidak ada notifikasi belum dibaca" else "Belum ada notifikasi",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = Color.DarkGray
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Pemberitahuan aktivitas, materi baru, dan pencapaian kamu akan muncul di sini.",
-                                fontSize = 13.sp,
-                                color = Color.Gray,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+
+                            FilterChip(
+                                selected = filterSelected == 1,
+                                onClick = { filterSelected = 1 },
+                                label = { Text("Belum Dibaca ($unreadCount)") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = sageGreen,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = Color.White,
+                                    labelColor = Color.Gray
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = filterSelected == 1,
+                                    borderColor = Color.LightGray.copy(alpha = 0.5f),
+                                    selectedBorderColor = sageGreen
+                                )
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(16.dp))
                     }
-                } else {
-                    // Daftar Notifikasi
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(bottom = 24.dp)
-                    ) {
-                        items(
-                            items = listFiltered,
-                            key = { it.id }
-                        ) { item ->
-                            ItemNotifikasiCard(
-                                notifikasi = item,
-                                onClick = {
-                                    NotifikasiRepository.tandaiDibaca(item.id)
-                                },
-                                onDelete = {
-                                    NotifikasiRepository.hapusNotifikasi(item.id)
+                }
+
+                // Transisi halus antara tampilan kosong dan daftar notifikasi
+                AnimatedContent(
+                    targetState = listFiltered.isEmpty(),
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(250))
+                    },
+                    modifier = Modifier.weight(1f),
+                    label = "notifikasiContentTransition"
+                ) { isEmpty ->
+                    if (isEmpty) {
+                        // Tampilan Kosong (State Awal)
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(24.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(84.dp)
+                                        .background(sageGreen.copy(alpha = 0.1f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.NotificationsNone,
+                                        contentDescription = null,
+                                        tint = sageGreen,
+                                        modifier = Modifier.size(42.dp)
+                                    )
                                 }
-                            )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = if (filterSelected == 1) {
+                                        "Semua notifikasi sudah dibaca"
+                                    } else {
+                                        "Belum ada notifikasi"
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = Color.DarkGray,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = if (filterSelected == 1) {
+                                        "Kamu sudah membaca semua pemberitahuan yang masuk."
+                                    } else {
+                                        "Pemberitahuan aktivitas, materi baru, dan pencapaian kamu akan muncul di sini."
+                                    },
+                                    fontSize = 13.sp,
+                                    color = Color.Gray,
+                                    textAlign = TextAlign.Center,
+                                    lineHeight = 19.sp,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        // Daftar Notifikasi yang Masuk
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(bottom = 24.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(
+                                items = listFiltered,
+                                key = { it.id }
+                            ) { item ->
+                                ItemNotifikasiCard(
+                                    notifikasi = item,
+                                    modifier = Modifier.animateItem(),
+                                    onClick = {
+                                        NotifikasiRepository.tandaiDibaca(item.id)
+                                    },
+                                    onDelete = {
+                                        NotifikasiRepository.hapusNotifikasi(item.id)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -246,7 +293,8 @@ fun NotifikasiScreen(
 fun ItemNotifikasiCard(
     notifikasi: Notifikasi,
     onClick: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val bgColor by animateColorAsState(
         targetValue = if (notifikasi.isDibaca) Color.White else Color(0xFFF3F6F2),
@@ -265,7 +313,7 @@ fun ItemNotifikasiCard(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = bgColor),
         elevation = CardDefaults.cardElevation(defaultElevation = if (notifikasi.isDibaca) 1.dp else 3.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() }
     ) {
