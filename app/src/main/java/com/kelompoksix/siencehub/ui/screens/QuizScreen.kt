@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelompoksix.siencehub.data.repositories.LeaderboardRepository
 import com.kelompoksix.siencehub.data.repositories.QuizRepository
+import com.kelompoksix.siencehub.data.repositories.StreakRepository
 import kotlinx.coroutines.delay
 
 @Composable
@@ -57,6 +58,7 @@ fun QuizScreen(
             quizFinished = true
             val totalSkor = correctCount * 20
             LeaderboardRepository.tambahSkorUser(totalSkor)
+            StreakRepository.catatAktivitasHariIni()
             onQuizFinished(totalSkor, daftarSoal.size * 20, correctCount, wrongCount)
         }
     }
@@ -278,6 +280,7 @@ fun QuizScreen(
                                     val totalSkor = finalCorrect * 20
                                     quizFinished = true
                                     LeaderboardRepository.tambahSkorUser(totalSkor)
+                                    StreakRepository.catatAktivitasHariIni()
                                     onQuizFinished(totalSkor, daftarSoal.size * 20, finalCorrect, finalWrong)
                                 }
                             },

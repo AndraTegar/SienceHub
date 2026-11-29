@@ -37,6 +37,7 @@ import com.kelompoksix.siencehub.ui.components.CardAksi
 import com.kelompoksix.siencehub.ui.components.CardUtama
 import com.kelompoksix.siencehub.ui.components.SearchBarMateri
 import com.kelompoksix.siencehub.ui.viewmodels.BerandaViewModel
+import com.kelompoksix.siencehub.data.repositories.StreakRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +65,8 @@ fun BerandaScreen(
         learningStats.recentlyOpenedTopicIds.mapNotNull(topicsById::get)
     }
     val pagerState = rememberPagerState(pageCount = { daftarMateri.size })
+    val streakHari by StreakRepository.streakCount.collectAsState()
+    val sudahBelajarHariIni by StreakRepository.sudahBelajarHariIni.collectAsState()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -193,12 +196,26 @@ fun BerandaScreen(
                                         .background(Color(0xFFFFF3E0), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.LocalFireDepartment, contentDescription = null, tint = Color(0xFFFF6D00), modifier = Modifier.size(20.dp))
+                                    Icon(
+                                        Icons.Default.LocalFireDepartment,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFF6D00),
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text(text = "${learningStats.streakDays} Hari", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
-                                    Text(text = "Streak Aktif", fontSize = 11.sp, color = Color.White.copy(alpha = 0.8f))
+                                    Text(
+                                        text = "$streakHari Hari",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = if (sudahBelajarHariIni) "Streak Aktif" else "Belum Belajar",
+                                        fontSize = 11.sp,
+                                        color = Color.White.copy(alpha = 0.8f)
+                                    )
                                 }
                             }
                         }
