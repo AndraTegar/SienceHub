@@ -182,7 +182,7 @@ fun SimulatorNewtonScreen(onBackClick: () -> Unit) {
                         color = TextSecondary
                     )
                     Text(
-                        text = "Posisi: ${"%.1f".format(posisi)} m",
+                        text = "Posisi: \n${"%.1f".format(posisi)} m",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = physicsBlue
@@ -254,7 +254,7 @@ fun SimulatorNewtonScreen(onBackClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Rumus: a = F / m  →  ${"%.1f".format(gaya)} N / ${"%.0f".format(massa)} kg = ${"%.2f".format(a)} m/s²",
+                text = "Rumus: a = F / m  →  \n${"%.1f".format(gaya)} N / ${"%.0f".format(massa)} kg = ${"%.2f".format(a)} m/s²",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = physicsBlue,
