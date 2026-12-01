@@ -87,17 +87,23 @@ fun BerandaScreen(
 
     val daftarMateri = remember(semuaTopik, learningStats, progressMap) {
         val urutanTerakhir = learningStats.recentlyOpenedTopicIds
-        semuaTopik.sortedWith(
-            compareBy { topik ->
-                val idx = urutanTerakhir.indexOf(topik.id)
-                if (idx >= 0) idx else Int.MAX_VALUE
+        semuaTopik
+            .filter { topik ->
+                val prog = learningStats.progressFor(topik)
+                topik.id in urutanTerakhir ||
+                    topik.id in learningStats.completedChaptersByTopic ||
+                    prog > 0f
             }
-        ).map { topik ->
-            Pair(topik, learningStats.progressFor(topik))
-        }
+            .sortedWith(
+                compareBy { topik ->
+                    val idx = urutanTerakhir.indexOf(topik.id)
+                    if (idx >= 0) idx else Int.MAX_VALUE
+                }
+            )
+            .map { topik ->
+                Pair(topik, learningStats.progressFor(topik))
+            }
     }
-
-    val pagerState = rememberPagerState(pageCount = { daftarMateri.size })
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -316,66 +322,77 @@ fun BerandaScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(22.dp))
+                    if (daftarMateri.isNotEmpty()) {
+                        val pagerState = rememberPagerState(pageCount = { daftarMateri.size })
+                        val currentPageSafe = pagerState.currentPage.coerceIn(0, daftarMateri.lastIndex)
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Lanjutkan Belajar",
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${pagerState.currentPage + 1}/${daftarMateri.size}",
-                            color = Color.White.copy(alpha = 0.8f),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                        Spacer(modifier = Modifier.height(22.dp))
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxWidth(),
-                        pageSpacing = 14.dp
-                    ) { page ->
-                        val (topik, prog) = daftarMateri[page]
-                        CardUtama(
-                            judulMateri = topik.judul,
-                            progress = prog,
-                            onClick = { onNavigateToMateri(topik.judul) }
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 14.dp, bottom = 24.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        repeat(daftarMateri.size) { iteration ->
-                            val isSelected = pagerState.currentPage == iteration
-                            val dotWidth by animateDpAsState(
-                                targetValue = if (isSelected) 24.dp else 8.dp,
-                                label = "pagerDot"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Lanjutkan Belajar",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
                             )
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 3.5.dp)
-                                    .height(7.dp)
-                                    .width(dotWidth)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isSelected) Color.White else Color.White.copy(alpha = 0.4f)
-                                    )
+                            Text(
+                                text = "${currentPageSafe + 1}/${daftarMateri.size}",
+                                color = Color.White.copy(alpha = 0.8f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxWidth(),
+                            pageSpacing = 14.dp
+                        ) { page ->
+                            val (topik, prog) = daftarMateri[page.coerceIn(0, daftarMateri.lastIndex)]
+                            CardUtama(
+                                judulMateri = topik.judul,
+                                progress = prog,
+                                onClick = { onNavigateToMateri(topik.judul) }
+                            )
+                        }
+
+                        if (daftarMateri.size > 1) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 14.dp, bottom = 24.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                repeat(daftarMateri.size) { iteration ->
+                                    val isSelected = currentPageSafe == iteration
+                                    val dotWidth by animateDpAsState(
+                                        targetValue = if (isSelected) 24.dp else 8.dp,
+                                        label = "pagerDot"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(horizontal = 3.5.dp)
+                                            .height(7.dp)
+                                            .width(dotWidth)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) Color.White else Color.White.copy(alpha = 0.4f)
+                                            )
+                                    )
+                                }
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.height(24.dp))
                     }
                 }
             }

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
@@ -50,6 +51,7 @@ import androidx.compose.ui.window.Dialog
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.kelompoksix.siencehub.data.repositories.LocalLearningRepository
+import com.kelompoksix.siencehub.ui.components.DeleteAccountDialog
 import com.kelompoksix.siencehub.ui.theme.BorderSubtle
 import com.kelompoksix.siencehub.ui.theme.ResponsiveContentContainer
 import com.kelompoksix.siencehub.ui.theme.SagePrimary
@@ -76,12 +78,14 @@ private enum class InfoDialogType {
 fun SettingScreen(
     onBackClick: () -> Unit,
     onLogoutClick: () -> Unit,
+    onAccountDeleted: () -> Unit = onLogoutClick,
     onNavigateToEditProfile: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val metrics = rememberResponsiveMetrics()
 
     var showChangePasswordDialog by remember { mutableStateOf(false) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
     var showResetProgressDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
     var activeInfoDialog by remember { mutableStateOf<InfoDialogType?>(null) }
@@ -117,6 +121,16 @@ fun SettingScreen(
     if (showChangePasswordDialog) {
         ChangePasswordDialog(
             onDismiss = { showChangePasswordDialog = false }
+        )
+    }
+
+    if (showDeleteAccountDialog) {
+        DeleteAccountDialog(
+            onDismiss = { showDeleteAccountDialog = false },
+            onAccountDeleted = {
+                showDeleteAccountDialog = false
+                onAccountDeleted()
+            }
         )
     }
 
@@ -333,6 +347,14 @@ fun SettingScreen(
                                     subtitle = "Perbarui password akun atau kirim link reset",
                                     leadingIcon = Icons.Default.Lock,
                                     onClick = { showChangePasswordDialog = true }
+                                )
+                                HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(horizontal = 16.dp))
+                                SettingItemAction(
+                                    title = "Hapus Akun Permanen",
+                                    subtitle = "Hapus akun beserta seluruh progres, XP, dan riwayat kuis",
+                                    leadingIcon = Icons.Default.DeleteForever,
+                                    iconTint = StatusDanger,
+                                    onClick = { showDeleteAccountDialog = true }
                                 )
                             }
                         }

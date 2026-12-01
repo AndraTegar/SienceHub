@@ -119,4 +119,24 @@ object UserProgressRepository {
         }
         _subjectProgressFlow.value = defaultProgressMap
     }
+
+    fun clearAccountProgress(context: Context, explicitPrefix: String? = null) {
+        progressListener?.remove()
+        progressListener = null
+        listeningUid = null
+
+        val prefs = getPreferences(context)
+        val prefixes = buildSet {
+            add(userKeyPrefix())
+            explicitPrefix?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let { add(it) }
+        }
+        prefs.edit {
+            prefixes.forEach { prefix ->
+                MateriRepository.ALL_SUBJECTS.forEach { subject ->
+                    remove("${prefix}_progress_$subject")
+                }
+            }
+        }
+        _subjectProgressFlow.value = defaultProgressMap
+    }
 }

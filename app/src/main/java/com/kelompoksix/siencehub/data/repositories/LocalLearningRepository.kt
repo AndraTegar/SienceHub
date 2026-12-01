@@ -127,13 +127,14 @@ object LocalLearningRepository {
         syncedCloudUid = currentUser.uid
 
         val appContext = context.applicationContext
+        val normalizedUserId = normalizeUserId(userId)
+
         firestore.collection("users")
             .document(currentUser.uid)
             .collection("chapter_completions")
             .get()
             .addOnSuccessListener { snapshot ->
                 if (!snapshot.isEmpty) {
-                    val normalizedUserId = normalizeUserId(userId)
                     val dbHelper = LearningDatabase(appContext)
                     val db = dbHelper.writableDatabase
                     db.beginTransaction()
@@ -165,6 +166,39 @@ object LocalLearningRepository {
                     val updated = getStats(appContext, userId)
                     _learningStatsFlow.value = updated
                     updateAllSubjectProgressFromStats(appContext, updated)
+                }
+            }
+
+        firestore.collection("users")
+            .document(currentUser.uid)
+            .collection("topic_visits")
+            .get()
+            .addOnSuccessListener { snapshot ->
+                if (!snapshot.isEmpty) {
+                    val dbHelper = LearningDatabase(appContext)
+                    val db = dbHelper.writableDatabase
+                    db.beginTransaction()
+                    try {
+                        snapshot.documents.forEach { doc ->
+                            val topicId = doc.getString("topicId") ?: doc.id
+                            if (topicId.isBlank()) return@forEach
+                            val cloudOpenedAt = doc.getLong("lastOpenedAt") ?: System.currentTimeMillis()
+                            db.execSQL(
+                                """
+                                INSERT INTO topic_visits (user_id, topic_id, last_opened_at)
+                                VALUES (?, ?, ?)
+                                ON CONFLICT(user_id, topic_id) DO UPDATE SET
+                                    last_opened_at = MAX(last_opened_at, excluded.last_opened_at)
+                                """.trimIndent(),
+                                arrayOf<Any>(normalizedUserId, topicId, cloudOpenedAt)
+                            )
+                        }
+                        db.setTransactionSuccessful()
+                    } finally {
+                        db.endTransaction()
+                        dbHelper.close()
+                    }
+                    _learningStatsFlow.value = getStats(appContext, userId)
                 }
             }
     }
@@ -316,6 +350,7 @@ object LocalLearningRepository {
     @Synchronized
     fun recordTopicOpened(context: Context, userId: String = resolveUserId(context), topicId: String) {
         val normalizedUserId = normalizeUserId(userId)
+        val now = System.currentTimeMillis()
         val dbHelper = LearningDatabase(context)
         try {
             dbHelper.writableDatabase.insertWithOnConflict(
@@ -324,7 +359,7 @@ object LocalLearningRepository {
                 ContentValues().apply {
                     put("user_id", normalizedUserId)
                     put("topic_id", topicId)
-                    put("last_opened_at", System.currentTimeMillis())
+                    put("last_opened_at", now)
                 },
                 SQLiteDatabase.CONFLICT_REPLACE
             )
@@ -332,6 +367,17 @@ object LocalLearningRepository {
             dbHelper.close()
         }
         _learningStatsFlow.value = getStats(context, normalizedUserId)
+
+        auth.currentUser?.let { user ->
+            firestore.collection("users")
+                .document(user.uid)
+                .collection("topic_visits")
+                .document(topicId)
+                .set(
+                    mapOf("topicId" to topicId, "lastOpenedAt" to now),
+                    SetOptions.merge()
+                )
+        }
     }
 
     @Synchronized
