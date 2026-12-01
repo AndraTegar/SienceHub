@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,57 +31,68 @@ fun CardAksi(
     ikon: ImageVector,
     warnaBackground: Color = SageSoft,
     warnaTombol: Color = SagePrimary,
+    onCardClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
+        onClick = onCardClick ?: onClick,
+        shape = RoundedCornerShape(HomeCardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = warnaBackground),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, warnaTombol.copy(alpha = 0.14f)),
         modifier = Modifier
-            .fillMaxWidth()
             .padding(bottom = 14.dp)
+            .fillMaxWidth()
+            .height(HomeCardHeight)
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = judul,
-                    color = TextPrimary,
-                    fontSize = 16.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Column {
+                    Text(
+                        text = judul,
+                        color = TextPrimary,
+                        fontSize = 16.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-                Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                Text(
-                    text = deskripsi,
-                    color = TextSecondary,
-                    fontSize = 13.5.sp,
-                    lineHeight = 20.sp
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = deskripsi,
+                        color = TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 18.5.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 Button(
                     onClick = onClick,
                     colors = ButtonDefaults.buttonColors(containerColor = warnaTombol),
                     shape = RoundedCornerShape(12.dp),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp)
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                    modifier = Modifier.height(38.dp)
                 ) {
                     Text(
                         text = teksTombol,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        color = Color.White,
+                        maxLines = 1
                     )
                 }
             }
@@ -90,7 +102,7 @@ fun CardAksi(
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = SurfaceWhite.copy(alpha = 0.78f),
-                modifier = Modifier.size(66.dp)
+                modifier = Modifier.size(64.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

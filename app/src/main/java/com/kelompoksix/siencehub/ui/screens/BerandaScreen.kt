@@ -22,7 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +48,7 @@ import com.kelompoksix.siencehub.ui.theme.ResponsiveContentContainer
 import com.kelompoksix.siencehub.ui.theme.SagePrimary
 import com.kelompoksix.siencehub.ui.theme.SageSoft
 import com.kelompoksix.siencehub.ui.theme.SurfaceOffWhite
+import com.kelompoksix.siencehub.ui.theme.SurfaceWhite
 import com.kelompoksix.siencehub.ui.theme.TextPrimary
 import com.kelompoksix.siencehub.ui.theme.TextSecondary
 import com.kelompoksix.siencehub.ui.theme.rememberResponsiveMetrics
@@ -75,6 +78,50 @@ fun BerandaScreen(
 
     val faktaSains = viewModel.faktaSains
     val isLoadingFakta = viewModel.isLoadingFakta
+    var showFactDialog by remember { mutableStateOf(false) }
+
+    if (showFactDialog) {
+        AlertDialog(
+            onDismissRequest = { showFactDialog = false },
+            containerColor = SurfaceWhite,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "Fakta Menarik \uD83D\uDCA1",
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Text(
+                    text = if (isLoadingFakta) "Memuat fakta menarik hari ini..." else faktaSains,
+                    color = TextSecondary,
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.muatFaktaBaru() },
+                    enabled = !isLoadingFakta,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = if (isLoadingFakta) "Memuat..." else "Fakta Baru",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFactDialog = false }) {
+                    Text("Tutup", color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
+    }
 
     LaunchedEffect(context) {
         UserProgressRepository.loadProgress(context)
@@ -448,6 +495,7 @@ fun BerandaScreen(
                             ikon = Icons.Default.Lightbulb,
                             warnaBackground = if (AppSettingsManager.isDarkMode) Color(0xFF2B2416) else Color(0xFFFFFBEB),
                             warnaTombol = Color(0xFFD97706),
+                            onCardClick = { showFactDialog = true },
                             onClick = { viewModel.muatFaktaBaru() }
                         )
                     }

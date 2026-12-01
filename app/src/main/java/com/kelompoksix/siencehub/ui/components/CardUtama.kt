@@ -26,6 +26,9 @@ import com.kelompoksix.siencehub.ui.theme.SagePrimary
 import com.kelompoksix.siencehub.ui.theme.SurfaceWhite
 import com.kelompoksix.siencehub.ui.theme.TextPrimary
 
+val HomeCardHeight = 184.dp
+val HomeCardCornerRadius = 22.dp
+
 @Composable
 fun CardUtama(
     judulMateri: String,
@@ -36,18 +39,18 @@ fun CardUtama(
 
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(HomeCardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = CreamBeige),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         border = BorderStroke(1.dp, BorderSubtle.copy(alpha = 0.7f)),
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 158.dp)
+            .height(HomeCardHeight)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
+                .fillMaxSize()
+                .padding(18.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -75,9 +78,9 @@ fun CardUtama(
                     Text(
                         text = judulMateri,
                         color = TextPrimary,
-                        fontSize = 19.sp,
+                        fontSize = 18.5.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 25.sp,
+                        lineHeight = 24.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -100,8 +103,6 @@ fun CardUtama(
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(20.dp))
 
             Column {
                 Row(
