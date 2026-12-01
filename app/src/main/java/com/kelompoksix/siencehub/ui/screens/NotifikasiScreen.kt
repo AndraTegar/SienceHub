@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
@@ -30,10 +31,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelompoksix.siencehub.data.models.Notifikasi
+import com.kelompoksix.siencehub.data.models.TargetAksiNotifikasi
 import com.kelompoksix.siencehub.data.models.TipeNotifikasi
 import com.kelompoksix.siencehub.data.repositories.NotifikasiRepository
 import com.kelompoksix.siencehub.ui.theme.BorderSubtle
 import com.kelompoksix.siencehub.ui.theme.ResponsiveContentContainer
+import com.kelompoksix.siencehub.ui.theme.SageDark
 import com.kelompoksix.siencehub.ui.theme.SagePrimary
 import com.kelompoksix.siencehub.ui.theme.SageSoft
 import com.kelompoksix.siencehub.ui.theme.SurfaceOffWhite
@@ -45,7 +48,8 @@ import com.kelompoksix.siencehub.ui.theme.rememberResponsiveMetrics
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotifikasiScreen(
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onNotificationAction: (Notifikasi) -> Unit = {}
 ) {
     val notifikasiList by NotifikasiRepository.notifikasiList.collectAsState()
     val metrics = rememberResponsiveMetrics()
@@ -231,7 +235,7 @@ fun NotifikasiScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Pemberitahuan aktivitas, materi baru, dan pencapaian kamu akan muncul di sini.",
+                                    text = "Pengingat streak, rekomendasi materi, dan pencapaian kamu akan tampil di sini.",
                                     fontSize = 13.sp,
                                     color = TextSecondary,
                                     textAlign = TextAlign.Center,
@@ -250,7 +254,16 @@ fun NotifikasiScreen(
                             ) { item ->
                                 ItemNotifikasiCard(
                                     notifikasi = item,
-                                    onClick = { NotifikasiRepository.tandaiDibaca(item.id) },
+                                    onClick = {
+                                        NotifikasiRepository.tandaiDibaca(item.id)
+                                        if (item.targetAksi != TargetAksiNotifikasi.NONE) {
+                                            onNotificationAction(item)
+                                        }
+                                    },
+                                    onActionClick = {
+                                        NotifikasiRepository.tandaiDibaca(item.id)
+                                        onNotificationAction(item)
+                                    },
                                     onDelete = { NotifikasiRepository.hapusNotifikasi(item.id) }
                                 )
                             }
@@ -266,6 +279,7 @@ fun NotifikasiScreen(
 fun ItemNotifikasiCard(
     notifikasi: Notifikasi,
     onClick: () -> Unit,
+    onActionClick: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     val bgColor by animateColorAsState(
@@ -274,11 +288,11 @@ fun ItemNotifikasiCard(
     )
 
     val (icon, iconBgColor, iconTint) = when (notifikasi.tipe) {
-        TipeNotifikasi.STREAK -> Triple(Icons.Default.LocalFireDepartment, Color(0xFFFFF3E0), Color(0xFFFF6D00))
+        TipeNotifikasi.STREAK -> Triple(Icons.Default.LocalFireDepartment, Color(0xFFFFF3E0), Color(0xFFEA580C))
         TipeNotifikasi.MATERI -> Triple(Icons.Default.Book, Color(0xFFE1F5FE), Color(0xFF0288D1))
         TipeNotifikasi.KUIS -> Triple(Icons.Default.Quiz, Color(0xFFF3E5F5), Color(0xFF8E24AA))
-        TipeNotifikasi.EKSPERIMEN -> Triple(Icons.Default.Science, SageSoft, SagePrimary)
-        TipeNotifikasi.INFO -> Triple(Icons.Default.Lightbulb, Color(0xFFFFFDE7), Color(0xFFFBC02D))
+        TipeNotifikasi.EKSPERIMEN -> Triple(Icons.Default.Science, Color(0xFFCCFBF1), Color(0xFF0D9488))
+        TipeNotifikasi.INFO -> Triple(Icons.Default.Lightbulb, Color(0xFFFFFDE7), Color(0xFFD97706))
     }
 
     Card(
@@ -350,27 +364,65 @@ fun ItemNotifikasiCard(
                     lineHeight = 19.sp
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                Text(
-                    text = notifikasi.waktu,
-                    fontSize = 11.sp,
-                    color = TextSecondary.copy(alpha = 0.75f)
-                )
-            }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = notifikasi.waktu,
+                        fontSize = 11.5.sp,
+                        color = TextSecondary.copy(alpha = 0.85f),
+                        fontWeight = FontWeight.Medium
+                    )
 
-            Spacer(modifier = Modifier.width(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (!notifikasi.labelAksi.isNullOrBlank() && notifikasi.targetAksi != TargetAksiNotifikasi.NONE) {
+                            Surface(
+                                onClick = onActionClick,
+                                shape = CircleShape,
+                                color = SagePrimary.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, SagePrimary.copy(alpha = 0.30f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = notifikasi.labelAksi,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SageDark
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                        contentDescription = null,
+                                        tint = SageDark,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
+                        }
 
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(26.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Hapus",
-                    tint = TextSecondary.copy(alpha = 0.65f),
-                    modifier = Modifier.size(16.dp)
-                )
+                        IconButton(
+                            onClick = onDelete,
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Hapus notifikasi",
+                                tint = TextSecondary.copy(alpha = 0.7f),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }

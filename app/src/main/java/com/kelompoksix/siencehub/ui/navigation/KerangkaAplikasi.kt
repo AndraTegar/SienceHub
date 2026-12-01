@@ -1,6 +1,10 @@
 package com.kelompoksix.siencehub.ui.navigation
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -19,11 +23,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.kelompoksix.siencehub.data.models.TargetAksiNotifikasi
 import com.kelompoksix.siencehub.data.models.TopikMateri
+import com.kelompoksix.siencehub.data.repositories.DailyCheckInResult
+import com.kelompoksix.siencehub.data.repositories.FirestoreMateriSync
 import com.kelompoksix.siencehub.data.repositories.LocalLearningRepository
 import com.kelompoksix.siencehub.data.repositories.MateriRepository
+import com.kelompoksix.siencehub.data.repositories.NotifikasiRepository
 import com.kelompoksix.siencehub.data.repositories.QuizHistoryRepository
 import com.kelompoksix.siencehub.data.repositories.UserProgressRepository
+import com.kelompoksix.siencehub.ui.components.DailyStreakDialog
 import com.kelompoksix.siencehub.ui.components.FloatingBottomNav
 import com.kelompoksix.siencehub.ui.screens.AchievementScreen
 import com.kelompoksix.siencehub.ui.screens.BabScreen
@@ -33,6 +42,7 @@ import com.kelompoksix.siencehub.ui.screens.EditProfilScreen
 import com.kelompoksix.siencehub.ui.screens.EksperimenScreen
 import com.kelompoksix.siencehub.ui.screens.FotosintesisScreen
 import com.kelompoksix.siencehub.ui.screens.GravitasiPlanetScreen
+import com.kelompoksix.siencehub.ui.screens.KompasGeografiScreen
 import com.kelompoksix.siencehub.ui.screens.LeaderboardScreen
 import com.kelompoksix.siencehub.ui.screens.MateriScreen
 import com.kelompoksix.siencehub.ui.screens.NotifikasiScreen
@@ -44,6 +54,8 @@ import com.kelompoksix.siencehub.ui.screens.SettingScreen
 import com.kelompoksix.siencehub.ui.screens.SimulatorNewtonScreen
 import com.kelompoksix.siencehub.ui.screens.TimbanganScreen
 import com.kelompoksix.siencehub.ui.screens.UjiPhScreen
+import com.kelompoksix.siencehub.utils.AppSettingsManager
+import com.kelompoksix.siencehub.utils.StreakReminderScheduler
 
 data class HasilKuisData(
     val subjectName: String,
@@ -60,11 +72,48 @@ fun KerangkaAplikasi(
 ) {
     val context = LocalContext.current
     val learningStats by LocalLearningRepository.learningStatsFlow.collectAsState()
+    var streakPopupData by remember { mutableStateOf<DailyCheckInResult?>(null) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            StreakReminderScheduler.scheduleDailyReminder(context)
+        }
+    }
 
     LaunchedEffect(context) {
+        NotifikasiRepository.init(context)
+        FirestoreMateriSync.syncAndSeedIfNeeded()
         UserProgressRepository.loadProgress(context)
         QuizHistoryRepository.fetchUserQuizHistory(context)
         LocalLearningRepository.refreshStats(context)
+
+        val checkIn = LocalLearningRepository.performDailyLoginCheckIn(context)
+        if (checkIn.shouldShowPopup) {
+            streakPopupData = checkIn
+        }
+
+        NotifikasiRepository.syncSmartNotifications(
+            context = context,
+            stats = LocalLearningRepository.learningStatsFlow.value
+        )
+        StreakReminderScheduler.scheduleDailyReminder(context)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            AppSettingsManager.isNotificationsEnabled &&
+            !StreakReminderScheduler.hasNotificationPermission(context)
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    streakPopupData?.let { popup ->
+        DailyStreakDialog(
+            streakDays = popup.streakDays,
+            weekDays = popup.weekDays,
+            onDismiss = { streakPopupData = null }
+        )
     }
 
     var indexAktif by remember { mutableIntStateOf(0) }
@@ -247,7 +296,42 @@ fun KerangkaAplikasi(
 
         tampilkanNotifikasi -> {
             NotifikasiScreen(
-                onBackClick = { tampilkanNotifikasi = false }
+                onBackClick = { tampilkanNotifikasi = false },
+                onNotificationAction = { item ->
+                    tampilkanNotifikasi = false
+                    when (item.targetAksi) {
+                        TargetAksiNotifikasi.LANJUT_MATERI -> {
+                            val targetQuery = item.payload
+                                ?: learningStats.recentlyOpenedTopicIds.firstOrNull()
+                                ?: ""
+                            val topik = if (targetQuery.isNotBlank()) {
+                                MateriRepository.findTopicBySubject(targetQuery)
+                            } else {
+                                null
+                            } ?: MateriRepository.getDaftarTopik().firstOrNull()
+                            if (topik != null) {
+                                bukaTopik(topik, null)
+                            }
+                        }
+                        TargetAksiNotifikasi.MULAI_KUIS -> {
+                            val mapel = item.payload?.takeIf { it.isNotBlank() } ?: "Biologi"
+                            kuisAktif = MateriRepository.normalizeSubjectName(mapel)
+                        }
+                        TargetAksiNotifikasi.BUKA_EKSPERIMEN -> {
+                            tampilkanEksperimen = true
+                        }
+                        TargetAksiNotifikasi.BUKA_KOMPAS_GEOGRAFI -> {
+                            eksperimenAktif = "geografi_kompas"
+                        }
+                        TargetAksiNotifikasi.LIHAT_PENCAPAIAN -> {
+                            tampilkanAchievement = true
+                        }
+                        TargetAksiNotifikasi.LIHAT_LEADERBOARD -> {
+                            tampilkanLeaderboard = true
+                        }
+                        TargetAksiNotifikasi.NONE -> Unit
+                    }
+                }
             )
         }
 
@@ -255,6 +339,7 @@ fun KerangkaAplikasi(
             when (eksperimenAktif) {
                 "biologi_fotosintesis" -> FotosintesisScreen(onBackClick = { eksperimenAktif = null })
                 "fisika_newton2" -> SimulatorNewtonScreen(onBackClick = { eksperimenAktif = null })
+                "geografi_kompas" -> KompasGeografiScreen(onBackClick = { eksperimenAktif = null })
                 "astronomi_gravitasi" -> GravitasiPlanetScreen(onBackClick = { eksperimenAktif = null })
                 "kimia_ph" -> UjiPhScreen(onBackClick = { eksperimenAktif = null })
                 "matematika_timbangan" -> TimbanganScreen(onBackClick = { eksperimenAktif = null })

@@ -2,6 +2,9 @@ package com.kelompoksix.siencehub.data.repositories
 
 import com.kelompoksix.siencehub.data.models.BabMateri
 import com.kelompoksix.siencehub.data.models.TopikMateri
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 object MateriRepository {
 
@@ -13,6 +16,19 @@ object MateriRepository {
         "Matematika",
         "Geografi"
     )
+
+    private val _daftarTopikFlow = MutableStateFlow(buildDefaultTopik())
+    val daftarTopikFlow: StateFlow<List<TopikMateri>> = _daftarTopikFlow.asStateFlow()
+
+    internal fun updateFromCloud(cloudList: List<TopikMateri>) {
+        if (cloudList.isNotEmpty()) {
+            _daftarTopikFlow.value = cloudList
+        }
+    }
+
+    fun getDaftarTopik(): List<TopikMateri> = _daftarTopikFlow.value
+
+    internal fun getDefaultDaftarTopik(): List<TopikMateri> = buildDefaultTopik()
 
     fun normalizeSubjectName(raw: String): String {
         val cleaned = raw.trim()
@@ -36,7 +52,7 @@ object MateriRepository {
         }
     }
 
-    fun getDaftarTopik(): List<TopikMateri> {
+    private fun buildDefaultTopik(): List<TopikMateri> {
         return listOf(
             TopikMateri(
                 id = "fisika_newton",

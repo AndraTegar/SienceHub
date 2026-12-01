@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.Balance
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Sensors
@@ -70,6 +71,15 @@ private val daftarEksperimen = listOf(
         labelSensor = "Accelerometer"
     ),
     MenuEksperimen(
+        id = "geografi_kompas",
+        mapel = "Geografi",
+        judul = "Kompas & Medan Magnet Bumi",
+        deskripsi = "Gunakan sensor magnetometer untuk navigasi arah mata angin & mengamati medan geomagnetik Bumi.",
+        ikon = Icons.Default.Explore,
+        warnaAksen = Color(0xFF0D9488),
+        labelSensor = "Magnetometer"
+    ),
+    MenuEksperimen(
         id = "astronomi_gravitasi",
         mapel = "Astronomi",
         judul = "Gravitasi di Berbagai Planet",
@@ -100,6 +110,9 @@ fun EksperimenScreen(onBackClick: () -> Unit, onPilih: (String) -> Unit) {
     val context = LocalContext.current
     val metrics = rememberResponsiveMetrics()
     var selectedFilter by remember { mutableIntStateOf(0) } // 0 = Semua, 1 = Sensor HP, 2 = Simulasi
+
+    val sensorCount = remember { daftarEksperimen.count { it.labelSensor != null } }
+    val visualCount = remember { daftarEksperimen.count { it.labelSensor == null } }
 
     val filteredList = remember(selectedFilter) {
         when (selectedFilter) {
@@ -150,7 +163,7 @@ fun EksperimenScreen(onBackClick: () -> Unit, onPilih: (String) -> Unit) {
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "${daftarEksperimen.size} Laboratorium Interaktif • 2 Sensor Fisik HP",
+                            text = "${daftarEksperimen.size} Laboratorium Interaktif • $sensorCount Sensor Fisik HP",
                             color = Color.White.copy(alpha = 0.85f),
                             fontSize = 12.sp
                         )
@@ -163,7 +176,7 @@ fun EksperimenScreen(onBackClick: () -> Unit, onPilih: (String) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            color = SurfaceOffWhite,
+                color = SurfaceOffWhite,
             shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
         ) {
             ResponsiveContentContainer(maxWidth = 840.dp) {
@@ -186,12 +199,12 @@ fun EksperimenScreen(onBackClick: () -> Unit, onPilih: (String) -> Unit) {
                             onClick = { selectedFilter = 0 }
                         )
                         PilihanChip(
-                            teks = "Sensor HP (2)",
+                            teks = "Sensor HP ($sensorCount)",
                             terpilih = selectedFilter == 1,
                             onClick = { selectedFilter = 1 }
                         )
                         PilihanChip(
-                            teks = "Visual (3)",
+                            teks = "Visual ($visualCount)",
                             terpilih = selectedFilter == 2,
                             onClick = { selectedFilter = 2 }
                         )

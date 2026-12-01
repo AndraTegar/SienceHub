@@ -83,9 +83,9 @@ fun BerandaScreen(
 
     val progressMap by UserProgressRepository.subjectProgressFlow.collectAsState()
     val learningStats by LocalLearningRepository.learningStatsFlow.collectAsState()
+    val semuaTopik by MateriRepository.daftarTopikFlow.collectAsState()
 
-    val daftarMateri = remember(learningStats, progressMap) {
-        val semuaTopik = MateriRepository.getDaftarTopik()
+    val daftarMateri = remember(semuaTopik, learningStats, progressMap) {
         val urutanTerakhir = learningStats.recentlyOpenedTopicIds
         semuaTopik.sortedWith(
             compareBy { topik ->
@@ -416,7 +416,7 @@ fun BerandaScreen(
 
                         CardAksi(
                             judul = "Eksperimen Virtual \uD83D\uDD2C",
-                            deskripsi = "Uji laju fotosintesis dengan Sensor Cahaya, Hukum Newton (Accelerometer), gravitasi planet, & pH.",
+                            deskripsi = "Uji 6 lab sains lengkap: Sensor Cahaya, Accelerometer, Kompas Geomagnetik, gravitasi, pH, & aljabar.",
                             teksTombol = "Mainkan",
                             ikon = Icons.Default.Science,
                             warnaBackground = SageSoft,

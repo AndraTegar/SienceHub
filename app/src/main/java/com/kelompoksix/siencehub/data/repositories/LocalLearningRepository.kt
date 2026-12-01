@@ -8,17 +8,33 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.kelompoksix.siencehub.data.models.LearningStats
+import com.kelompoksix.siencehub.data.models.TargetAksiNotifikasi
 import com.kelompoksix.siencehub.data.models.TipeNotifikasi
 import com.kelompoksix.siencehub.utils.UserSessionManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+
+data class DailyStreakDayItem(
+    val label: String,
+    val dateIso: String,
+    val isCompleted: Boolean,
+    val isToday: Boolean
+)
+
+data class DailyCheckInResult(
+    val shouldShowPopup: Boolean,
+    val streakDays: Int,
+    val weekDays: List<DailyStreakDayItem>
+)
 
 object LocalLearningRepository {
     private const val DATABASE_NAME = "sciencehub_learning.db"
     private const val DATABASE_VERSION = 2
+    private const val STREAK_POPUP_PREFS = "sciencehub_daily_streak_popup"
     const val CHAPTER_XP = 25
     const val CORRECT_ANSWER_XP = 20
 
@@ -175,7 +191,126 @@ object LocalLearningRepository {
             dbHelper.close()
         }
         UserProgressRepository.resetLocalProgress(context)
+        context.applicationContext
+            .getSharedPreferences(STREAK_POPUP_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove("last_popup_date_$normalizedUserId")
+            .apply()
         _learningStatsFlow.value = LearningStats.EMPTY
+    }
+
+    @Synchronized
+    fun performDailyLoginCheckIn(
+        context: Context,
+        userId: String = resolveUserId(context)
+    ): DailyCheckInResult {
+        val normalizedUserId = normalizeUserId(userId)
+        val today = LocalDate.now()
+        val todayStr = today.toString()
+        val prefs = context.applicationContext.getSharedPreferences(STREAK_POPUP_PREFS, Context.MODE_PRIVATE)
+        val prefKey = "last_popup_date_$normalizedUserId"
+        val lastPopupDate = prefs.getString(prefKey, null)
+
+        val previousStats = getStats(context, normalizedUserId)
+        val dbHelper = LearningDatabase(context)
+        try {
+            recordLearningDay(dbHelper.writableDatabase, normalizedUserId, todayStr)
+        } finally {
+            dbHelper.close()
+        }
+
+        // Sinkronkan juga tanggal check-in harian ke Cloud jika login Firebase
+        auth.currentUser?.let { user ->
+            firestore.collection("users")
+                .document(user.uid)
+                .collection("learning_days")
+                .document(todayStr)
+                .set(mapOf("date" to todayStr, "timestamp" to System.currentTimeMillis()), SetOptions.merge())
+        }
+
+        val updatedStats = getStats(context, normalizedUserId)
+        _learningStatsFlow.value = updatedStats
+
+        val activeDates = getActivityDates(context, normalizedUserId)
+        val monday = today.with(DayOfWeek.MONDAY)
+        val dayLabels = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
+        val weekItems = (0..6).map { offset ->
+            val date = monday.plusDays(offset.toLong())
+            DailyStreakDayItem(
+                label = dayLabels[offset],
+                dateIso = date.toString(),
+                isCompleted = date in activeDates,
+                isToday = date == today
+            )
+        }
+
+        val shouldShow = lastPopupDate != todayStr
+        if (shouldShow) {
+            prefs.edit().putString(prefKey, todayStr).apply()
+            emitMilestoneNotifications(previousStats, updatedStats)
+        }
+
+        return DailyCheckInResult(
+            shouldShowPopup = shouldShow,
+            streakDays = updatedStats.streakDays.coerceAtLeast(1),
+            weekDays = weekItems
+        )
+    }
+
+    @Synchronized
+    fun hasLoginToday(context: Context, userId: String = resolveUserId(context)): Boolean {
+        val normalizedUserId = normalizeUserId(userId)
+        val todayStr = LocalDate.now().toString()
+        val dbHelper = LearningDatabase(context)
+        return try {
+            dbHelper.readableDatabase.rawQuery(
+                "SELECT 1 FROM learning_days WHERE user_id = ? AND activity_date = ? LIMIT 1",
+                arrayOf(normalizedUserId, todayStr)
+            ).use { it.moveToFirst() }
+        } finally {
+            dbHelper.close()
+        }
+    }
+
+    @Synchronized
+    fun hasCompletedStudyToday(context: Context, userId: String = resolveUserId(context)): Boolean {
+        val normalizedUserId = normalizeUserId(userId)
+        val todayStr = LocalDate.now().toString()
+        val dbHelper = LearningDatabase(context)
+        return try {
+            val db = dbHelper.readableDatabase
+            val hasChapter = db.rawQuery(
+                "SELECT 1 FROM chapter_completions WHERE user_id = ? AND completed_at = ? LIMIT 1",
+                arrayOf(normalizedUserId, todayStr)
+            ).use { it.moveToFirst() }
+            if (hasChapter) true
+            else db.rawQuery(
+                "SELECT 1 FROM quiz_attempts WHERE user_id = ? AND completed_at = ? LIMIT 1",
+                arrayOf(normalizedUserId, todayStr)
+            ).use { it.moveToFirst() }
+        } finally {
+            dbHelper.close()
+        }
+    }
+
+    private fun getActivityDates(context: Context, normalizedUserId: String): Set<LocalDate> {
+        val dbHelper = LearningDatabase(context)
+        return try {
+            val result = mutableSetOf<LocalDate>()
+            dbHelper.readableDatabase.rawQuery(
+                "SELECT activity_date FROM learning_days WHERE user_id = ?",
+                arrayOf(normalizedUserId)
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    runCatching { LocalDate.parse(cursor.getString(0)) }
+                        .getOrNull()
+                        ?.let { result += it }
+                }
+            }
+            result
+        } finally {
+            dbHelper.close()
+        }
     }
 
     @Synchronized
@@ -366,30 +501,38 @@ object LocalLearningRepository {
     private fun emitMilestoneNotifications(before: LearningStats, after: LearningStats) {
         if (after.streakDays > before.streakDays) {
             NotifikasiRepository.tambahNotifikasi(
-                judul = "Streak ${after.streakDays} Hari Aktif! 🔥",
-                pesan = "Mantap! Kamu konsisten belajar sains ${after.streakDays} hari berturut-turut.",
-                tipe = TipeNotifikasi.STREAK
+                judul = "Streak ${after.streakDays} Hari Aktif",
+                pesan = "Konsistensi belajarmu terjaga ${after.streakDays} hari berturut-turut. Pertahankan setiap hari.",
+                tipe = TipeNotifikasi.STREAK,
+                labelAksi = "Lihat Pencapaian",
+                targetAksi = TargetAksiNotifikasi.LIHAT_PENCAPAIAN
             )
         }
         if (after.level > before.level) {
             NotifikasiRepository.tambahNotifikasi(
-                judul = "Naik ke Level ${after.level} (${after.levelTitle})! ⭐",
-                pesan = "Total XP kamu kini ${after.experiencePoints} XP. Terus tingkatkan pencapaianmu!",
-                tipe = TipeNotifikasi.INFO
+                judul = "Naik ke Level ${after.level} (${after.levelTitle})",
+                pesan = "Total XP kamu kini ${after.experiencePoints} XP. Cek posisimu di Leaderboard.",
+                tipe = TipeNotifikasi.INFO,
+                labelAksi = "Lihat Peringkat",
+                targetAksi = TargetAksiNotifikasi.LIHAT_LEADERBOARD
             )
         }
         if (before.completedChapterCount < 1 && after.completedChapterCount >= 1) {
             NotifikasiRepository.tambahNotifikasi(
-                judul = "Pencapaian Terbuka: Langkah Pertama 🌟",
-                pesan = "Selamat! Kamu baru saja menuntaskan bab materi pertamamu.",
-                tipe = TipeNotifikasi.MATERI
+                judul = "Pencapaian Terbuka: Langkah Pertama",
+                pesan = "Kamu baru saja menuntaskan bab materi pertamamu.",
+                tipe = TipeNotifikasi.MATERI,
+                labelAksi = "Lihat Lencana",
+                targetAksi = TargetAksiNotifikasi.LIHAT_PENCAPAIAN
             )
         }
         if (before.completedTopicCount < 1 && after.completedTopicCount >= 1) {
             NotifikasiRepository.tambahNotifikasi(
-                judul = "Pencapaian Terbuka: Penjelajah Sains 🚀",
-                pesan = "Luar biasa! Kamu berhasil menuntaskan 100% bab pada satu mata pelajaran.",
-                tipe = TipeNotifikasi.MATERI
+                judul = "Pencapaian Terbuka: Penjelajah Sains",
+                pesan = "Kamu berhasil menuntaskan 100% bab pada satu mata pelajaran.",
+                tipe = TipeNotifikasi.MATERI,
+                labelAksi = "Lihat Lencana",
+                targetAksi = TargetAksiNotifikasi.LIHAT_PENCAPAIAN
             )
         }
         val bioKimiaBefore = setOf("biologi", "kimia").all { req ->
@@ -400,16 +543,20 @@ object LocalLearningRepository {
         }
         if (!bioKimiaBefore && bioKimiaAfter) {
             NotifikasiRepository.tambahNotifikasi(
-                judul = "Pencapaian Terbuka: Ilmuwan Gila 🧪",
-                pesan = "Kamu meraih nilai sempurna pada kuis Biologi dan Kimia!",
-                tipe = TipeNotifikasi.KUIS
+                judul = "Pencapaian Terbuka: Ilmuwan Gila",
+                pesan = "Kamu meraih nilai sempurna pada kuis Biologi dan Kimia.",
+                tipe = TipeNotifikasi.KUIS,
+                labelAksi = "Lihat Lencana",
+                targetAksi = TargetAksiNotifikasi.LIHAT_PENCAPAIAN
             )
         }
         if (before.correctQuizAnswers < 50 && after.correctQuizAnswers >= 50) {
             NotifikasiRepository.tambahNotifikasi(
-                judul = "Pencapaian Terbuka: Raja Kuis 🏆",
-                pesan = "Hebat! Kamu telah menjawab 50 soal kuis dengan benar.",
-                tipe = TipeNotifikasi.KUIS
+                judul = "Pencapaian Terbuka: Raja Kuis",
+                pesan = "Kamu telah menjawab 50 soal kuis utama dengan benar.",
+                tipe = TipeNotifikasi.KUIS,
+                labelAksi = "Lihat Lencana",
+                targetAksi = TargetAksiNotifikasi.LIHAT_PENCAPAIAN
             )
         }
     }

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.kelompoksix.siencehub.data.models.BlokKonten
 import com.kelompoksix.siencehub.data.models.SoalMini
 import com.kelompoksix.siencehub.data.models.TopikMateri
+import com.kelompoksix.siencehub.data.repositories.FirestoreMateriSync
 import com.kelompoksix.siencehub.data.repositories.IsiBabRepository
 import com.kelompoksix.siencehub.data.repositories.LocalLearningRepository
 import com.kelompoksix.siencehub.data.repositories.MateriRepository
@@ -57,7 +58,14 @@ fun BabScreen(
     onCompleteChapter: () -> Unit = {},
     onNextBab: (() -> Unit)? = null
 ) {
-    val isi = remember(topikMateri.id, babId) { IsiBabRepository.getIsiBab(topikMateri.id, babId) }
+    var isi by remember(topikMateri.id, babId) {
+        mutableStateOf(IsiBabRepository.getIsiBab(topikMateri.id, babId))
+    }
+    LaunchedEffect(topikMateri.id, babId) {
+        FirestoreMateriSync.fetchIsiBab(topikMateri.id, babId) { cloudBab ->
+            isi = cloudBab
+        }
+    }
     val metrics = rememberResponsiveMetrics()
     val context = LocalContext.current
 
@@ -145,7 +153,8 @@ fun BabScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    if (isi == null) {
+                    val currentIsi = isi
+                    if (currentIsi == null) {
                         item {
                             Card(
                                 shape = RoundedCornerShape(20.dp),
@@ -161,12 +170,12 @@ fun BabScreen(
                             }
                         }
                     } else {
-                        items(isi.blok) { BlokItem(it) }
-                        if (isi.kuis.isNotEmpty()) {
+                        items(currentIsi.blok) { BlokItem(it) }
+                        if (currentIsi.kuis.isNotEmpty()) {
                             item {
                                 KuisMiniCard(
                                     key = "${topikMateri.id}_$babId",
-                                    soal = isi.kuis,
+                                    soal = currentIsi.kuis,
                                     onLatihanSelesai = {
                                         if (!isCompleted) {
                                             onCompleteChapter()

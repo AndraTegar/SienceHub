@@ -1,6 +1,10 @@
 package com.kelompoksix.siencehub.ui.screens
 
+import android.Manifest
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +25,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.outlined.Lock
@@ -57,6 +62,7 @@ import com.kelompoksix.siencehub.ui.theme.TextPrimary
 import com.kelompoksix.siencehub.ui.theme.TextSecondary
 import com.kelompoksix.siencehub.ui.theme.rememberResponsiveMetrics
 import com.kelompoksix.siencehub.utils.AppSettingsManager
+import com.kelompoksix.siencehub.utils.StreakReminderScheduler
 import com.kelompoksix.siencehub.utils.UserSessionManager
 
 private enum class InfoDialogType {
@@ -82,6 +88,31 @@ fun SettingScreen(
 
     val isDarkMode = AppSettingsManager.isDarkMode
     val isNotificationsEnabled = AppSettingsManager.isNotificationsEnabled
+    var pendingTestAfterPermission by remember { mutableStateOf(false) }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            StreakReminderScheduler.scheduleDailyReminder(context)
+            if (pendingTestAfterPermission) {
+                pendingTestAfterPermission = false
+                StreakReminderScheduler.sendTestReminderNotification(context)
+                Toast.makeText(
+                    context,
+                    "Notifikasi pengingat berhasil dikirim! Cek bar atas HP kamu.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        } else {
+            pendingTestAfterPermission = false
+            Toast.makeText(
+                context,
+                "Izin notifikasi belum diaktifkan di pengaturan sistem HP.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     if (showChangePasswordDialog) {
         ChangePasswordDialog(
@@ -327,10 +358,52 @@ fun SettingScreen(
                                 HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(horizontal = 16.dp))
                                 SettingItemToggle(
                                     title = "Notifikasi Belajar",
-                                    subtitle = "Info kenaikan level, streak, & pencapaian",
+                                    subtitle = "Pengingat harian jam 19:00 agar streak tidak terputus",
                                     leadingIcon = Icons.Default.Notifications,
                                     checked = isNotificationsEnabled,
-                                    onCheckedChange = { AppSettingsManager.setNotificationsEnabled(context, it) }
+                                    onCheckedChange = { enabled ->
+                                        AppSettingsManager.setNotificationsEnabled(context, enabled)
+                                        if (enabled) {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                                !StreakReminderScheduler.hasNotificationPermission(context)
+                                            ) {
+                                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            } else {
+                                                StreakReminderScheduler.scheduleDailyReminder(context)
+                                            }
+                                        } else {
+                                            StreakReminderScheduler.cancelDailyReminder(context)
+                                        }
+                                    }
+                                )
+                                HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(horizontal = 16.dp))
+                                SettingItemAction(
+                                    title = "Tes Notifikasi Pengingat",
+                                    subtitle = "Kirim contoh notifikasi streak ke bar atas HP sekarang",
+                                    leadingIcon = Icons.Default.NotificationsActive,
+                                    onClick = {
+                                        if (!AppSettingsManager.isNotificationsEnabled) {
+                                            AppSettingsManager.setNotificationsEnabled(context, true)
+                                            StreakReminderScheduler.scheduleDailyReminder(context)
+                                        }
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            !StreakReminderScheduler.hasNotificationPermission(context)
+                                        ) {
+                                            pendingTestAfterPermission = true
+                                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            val sent = StreakReminderScheduler.sendTestReminderNotification(context)
+                                            Toast.makeText(
+                                                context,
+                                                if (sent) {
+                                                    "Notifikasi pengingat terkirim! Cek status bar HP kamu."
+                                                } else {
+                                                    "Aktifkan izin notifikasi aplikasi di pengaturan HP."
+                                                },
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
                                 )
                                 HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(horizontal = 16.dp))
                                 SettingItemAction(

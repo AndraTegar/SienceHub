@@ -7,7 +7,19 @@ import com.kelompoksix.siencehub.data.models.SoalMini
 
 object IsiBabRepository {
 
-    fun getIsiBab(topikId: String, babId: Int): IsiBab? = data[topikId]?.get(babId)
+    private val cloudCache = mutableMapOf<String, IsiBab>()
+
+    fun getIsiBab(topikId: String, babId: Int): IsiBab? {
+        return cloudCache["${topikId}_$babId"] ?: data[topikId]?.get(babId)
+    }
+
+    internal fun getDefaultIsiBab(topikId: String, babId: Int): IsiBab? = data[topikId]?.get(babId)
+
+    internal fun getCachedCloudBab(topikId: String, babId: Int): IsiBab? = cloudCache["${topikId}_$babId"]
+
+    internal fun cacheCloudBab(topikId: String, babId: Int, isi: IsiBab) {
+        cloudCache["${topikId}_$babId"] = isi
+    }
 
     // Tambah mapel lain di sini: "kimia_asam_basa" to mapOf(1 to IsiBab(...), ...)
     private val data: Map<String, Map<Int, IsiBab>> = mapOf(

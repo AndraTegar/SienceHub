@@ -4,7 +4,8 @@
     "project_id": "science-hub-63d74",
     "storage_bucket": "science-hub-63d74.firebasestorage.app"
   },
-  "client": [
+  "client"
+  : [
     {
       "client_info": {
         "mobilesdk_app_id": "1:803643236334:android:e53d8cc4208d0cd37a78ff",
