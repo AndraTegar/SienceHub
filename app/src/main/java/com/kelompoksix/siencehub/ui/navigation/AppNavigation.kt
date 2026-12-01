@@ -21,6 +21,8 @@ import com.kelompoksix.siencehub.ui.screens.SignupScreen
 import com.kelompoksix.siencehub.ui.screens.SplashScreen
 import com.kelompoksix.siencehub.ui.screens.WelcomeScreen
 import com.kelompoksix.siencehub.data.repositories.LocalLearningRepository
+import com.kelompoksix.siencehub.data.repositories.QuizHistoryRepository
+import com.kelompoksix.siencehub.data.repositories.UserProgressRepository
 import com.kelompoksix.siencehub.utils.UserSessionManager
 
 @Composable
@@ -107,8 +109,15 @@ fun AppNavigation() {
             KerangkaAplikasi(
                 onLogout = {
                     LocalLearningRepository.resetCloudSyncCache()
+                    UserProgressRepository.clearAccountProgress(context)
+                    QuizHistoryRepository.clearLocalHistory(context)
                     UserSessionManager.clearSession(context)
                     navController.navigate(Routes.LOGIN) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+                onAccountDeleted = {
+                    navController.navigate(Routes.WELCOME) {
                         popUpTo(0) { inclusive = true }
                     }
                 },

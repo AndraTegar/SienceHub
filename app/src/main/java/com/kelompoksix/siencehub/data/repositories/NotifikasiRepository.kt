@@ -201,6 +201,15 @@ object NotifikasiRepository {
         return _notifikasiList.value.count { !it.isDibaca }
     }
 
+    @Synchronized
+    fun resetForUser(context: Context) {
+        appContext = context.applicationContext
+        dismissedIds.clear()
+        initialized = false
+        prefs(context).edit { clear() }
+        _notifikasiList.value = defaultNotifications()
+    }
+
     private fun persistCurrent() {
         val ctx = appContext ?: return
         val arr = JSONArray()

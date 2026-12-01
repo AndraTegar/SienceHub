@@ -68,6 +68,7 @@ data class HasilKuisData(
 @Composable
 fun KerangkaAplikasi(
     onLogout: () -> Unit,
+    onAccountDeleted: () -> Unit = onLogout,
     onStartQuiz: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -283,6 +284,7 @@ fun KerangkaAplikasi(
             SettingScreen(
                 onBackClick = { tampilkanPengaturan = false },
                 onLogoutClick = { onLogout() },
+                onAccountDeleted = { onAccountDeleted() },
                 onNavigateToEditProfile = { tampilkanEditProfil = true }
             )
         }

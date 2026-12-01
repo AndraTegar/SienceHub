@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import com.google.common.reflect.TypeToken
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.gson.Gson
 import com.kelompoksix.siencehub.data.models.QuizHistoryItem
@@ -26,6 +27,8 @@ object QuizHistoryRepository {
     private val gson = Gson()
 
     private val localHistoryList = mutableListOf<QuizHistoryItem>()
+    private var historyListener: ListenerRegistration? = null
+    private var listeningUid: String? = null
 
     private val _quizHistoryFlow = MutableStateFlow<List<QuizHistoryItem>>(emptyList())
     val quizHistoryFlow: StateFlow<List<QuizHistoryItem>> = _quizHistoryFlow.asStateFlow()
@@ -137,45 +140,62 @@ object QuizHistoryRepository {
 
         val currentUser = auth.currentUser
         if (currentUser != null) {
-            db.collection("users")
-                .document(currentUser.uid)
-                .collection("quiz_history")
-                .orderBy("timestamp", Query.Direction.DESCENDING)
-                .addSnapshotListener { snapshot, error ->
-                    if (error == null && snapshot != null && !snapshot.isEmpty) {
-                        val cloudHistoryList = snapshot.documents.mapNotNull { doc ->
-                            QuizHistoryItem(
-                                id = doc.getString("id") ?: doc.id,
-                                userId = doc.getString("userId") ?: "",
-                                userName = doc.getString("userName") ?: "Siswa",
-                                subjectName = doc.getString("subjectName") ?: "Sains",
-                                score = (doc.getLong("score") ?: 0L).toInt(),
-                                totalQuestions = (doc.getLong("totalQuestions") ?: 0L).toInt(),
-                                correctCount = (doc.getLong("correctCount") ?: 0L).toInt(),
-                                wrongCount = (doc.getLong("wrongCount") ?: 0L).toInt(),
-                                timestamp = doc.getLong("timestamp") ?: 0L,
-                                formattedDate = doc.getString("formattedDate") ?: ""
-                            )
-                        }
+            if (listeningUid != currentUser.uid || historyListener == null) {
+                historyListener?.remove()
+                listeningUid = currentUser.uid
+                historyListener = db.collection("users")
+                    .document(currentUser.uid)
+                    .collection("quiz_history")
+                    .orderBy("timestamp", Query.Direction.DESCENDING)
+                    .addSnapshotListener { snapshot, error ->
+                        if (error == null && snapshot != null && !snapshot.isEmpty) {
+                            val cloudHistoryList = snapshot.documents.mapNotNull { doc ->
+                                QuizHistoryItem(
+                                    id = doc.getString("id") ?: doc.id,
+                                    userId = doc.getString("userId") ?: "",
+                                    userName = doc.getString("userName") ?: "Siswa",
+                                    subjectName = doc.getString("subjectName") ?: "Sains",
+                                    score = (doc.getLong("score") ?: 0L).toInt(),
+                                    totalQuestions = (doc.getLong("totalQuestions") ?: 0L).toInt(),
+                                    correctCount = (doc.getLong("correctCount") ?: 0L).toInt(),
+                                    wrongCount = (doc.getLong("wrongCount") ?: 0L).toInt(),
+                                    timestamp = doc.getLong("timestamp") ?: 0L,
+                                    formattedDate = doc.getString("formattedDate") ?: ""
+                                )
+                            }
 
-                        val combined = (cloudHistoryList + localHistoryList)
-                            .distinctBy { it.id }
-                            .sortedByDescending { it.timestamp }
+                            val combined = (cloudHistoryList + localHistoryList)
+                                .distinctBy { it.id }
+                                .sortedByDescending { it.timestamp }
 
-                        localHistoryList.clear()
-                        localHistoryList.addAll(combined)
-                        _quizHistoryFlow.value = combined
+                            localHistoryList.clear()
+                            localHistoryList.addAll(combined)
+                            _quizHistoryFlow.value = combined
 
-                        if (context != null) {
-                            try {
-                                val json = gson.toJson(combined)
-                                getPreferences(context).edit { putString(KEY_HISTORY_JSON, json) }
-                            } catch (e: Exception) {
-                                e.printStackTrace()
+                            if (context != null) {
+                                try {
+                                    val json = gson.toJson(combined)
+                                    getPreferences(context).edit { putString(KEY_HISTORY_JSON, json) }
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
                             }
                         }
                     }
-                }
+            }
+        } else {
+            historyListener?.remove()
+            historyListener = null
+            listeningUid = null
         }
+    }
+
+    fun clearLocalHistory(context: Context) {
+        historyListener?.remove()
+        historyListener = null
+        listeningUid = null
+        localHistoryList.clear()
+        _quizHistoryFlow.value = emptyList()
+        getPreferences(context).edit { remove(KEY_HISTORY_JSON) }
     }
 }
