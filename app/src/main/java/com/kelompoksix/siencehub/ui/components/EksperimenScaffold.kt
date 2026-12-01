@@ -181,7 +181,8 @@ fun LabSensorSwitchCard(
     sensorEnabled: Boolean,
     sensorAvailable: Boolean,
     onSensorToggle: (Boolean) -> Unit,
-    accentColor: Color = SagePrimary
+    accentColor: Color = SagePrimary,
+    showLiveBadge: Boolean = true
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -232,28 +233,30 @@ fun LabSensorSwitchCard(
                                 fontSize = 14.sp,
                                 color = TextPrimary
                             )
-                            Spacer(Modifier.width(8.dp))
                             val statusText = when {
-                                sensorEnabled && sensorAvailable -> "LIVE"
+                                sensorEnabled && sensorAvailable -> if (showLiveBadge) "LIVE" else null
                                 sensorEnabled && !sensorAvailable -> "TIDAK ADA"
                                 else -> "MANUAL"
                             }
-                            val statusCol = when {
-                                sensorEnabled && sensorAvailable -> StatusSuccess
-                                sensorEnabled && !sensorAvailable -> StatusDanger
-                                else -> TextSecondary
-                            }
-                            Surface(
-                                shape = CircleShape,
-                                color = statusCol.copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = statusText,
-                                    color = statusCol,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
+                            if (statusText != null) {
+                                Spacer(Modifier.width(8.dp))
+                                val statusCol = when {
+                                    sensorEnabled && sensorAvailable -> StatusSuccess
+                                    sensorEnabled && !sensorAvailable -> StatusDanger
+                                    else -> TextSecondary
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = statusCol.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = statusText,
+                                        color = statusCol,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.height(2.dp))

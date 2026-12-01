@@ -136,6 +136,7 @@ fun SimulatorNewtonScreen(onBackClick: () -> Unit) {
             manualSubtitle = "Mode manual aktif — atur besar gaya dorong lewat slider",
             sensorEnabled = modeSensor,
             sensorAvailable = sensorTersedia,
+            showLiveBadge = false,
             onSensorToggle = {
                 modeSensor = it
                 reset()
