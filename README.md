@@ -1,4 +1,4 @@
-# 🧪 SienceHub — Platform Edukasi Sains & Laboratorium Interaktif Android
+# SienceHub — Platform Edukasi Sains & Laboratorium Interaktif Android
 
 [![Android](https://img.shields.io/badge/Platform-Android-3DDC84?style=flat&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?style=flat&logo=kotlin&logoColor=white)](https://kotlinlang.org)
@@ -42,25 +42,6 @@ Mencakup materi lengkap yang disusun secara interaktif:
 * **Sensor Hardware:** Android `SensorManager` & `SensorEventListener` dengan *Low-Pass Filter* untuk meredam *noise*.
 * **Manajemen State & Penyimpanan:** Local State (`mutableStateOf`, `remember`) & Persistent SharedPreferences / SQLite / Room.
 * **Arsitektur:** Modular MVVM-friendly UI design dengan pembagian komponen reusable (`EksperimenScaffold`, `LabSensorSwitchCard`, dll).
-
----
-
-## 📱 Panduan Menjalankan Proyek
-
-### Prasyarat
-* **Android Studio** (Versi terbaru, e.g., Iguana / Jellyfish atau lebih baru).
-* **SDK Android 34+** (`compileSdk = 36`, `minSdk = 26`).
-* Perangkat Android fisik (disarankan agar sensor cahaya, kompas, dan akselerometer berfungsi penuh) atau Android Emulator dengan konfigurasi sensor virtual.
-
-### Langkah Instalasi
-1. Clone repositori ini ke komputer Anda:
-   ```bash
-   git clone https://github.com/username/SienceHub.git
-   ```
-2. Buka **Android Studio**, pilih **Open**, dan arahkan ke folder `SienceHub`.
-3. Tunggu proses **Gradle Sync** selesai.
-4. Sambungkan perangkat Android atau jalankan Emulator.
-5. Klik tombol **Run (`Shift + F10`)** untuk membangun dan menjalankan aplikasi.
 
 ---
 
